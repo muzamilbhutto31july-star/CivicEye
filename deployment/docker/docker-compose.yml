@@ -1,0 +1,50 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: civiceye
+      POSTGRES_USER: civiceye
+      POSTGRES_PASSWORD: civiceye
+    ports:
+      - "5432:5432"
+    volumes:
+      - civiceye-db:/var/lib/postgresql/data
+      - ../../database/schema/schema.sql:/docker-entrypoint-initdb.d/10-schema.sql:ro
+      - ../../database/seed/seed.sql:/docker-entrypoint-initdb.d/20-seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U civiceye -d civiceye"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ../..
+      dockerfile: deployment/docker/backend.Dockerfile
+    environment:
+      DATABASE_URL: postgresql+psycopg://civiceye:civiceye@db:5432/civiceye
+      JWT_SECRET: change-me-before-any-real-deployment
+      CORS_ORIGINS: '["http://localhost:3000"]'
+      CIVICEYE_AUTO_CREATE: "1"
+      CIVICEYE_SEED_DEMO: "1"
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    volumes:
+      - ../../storage:/app/storage
+
+  frontend:
+    build:
+      context: ../..
+      dockerfile: deployment/docker/frontend.Dockerfile
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+    depends_on:
+      - backend
+    ports:
+      - "3000:3000"
+
+volumes:
+  civiceye-db:

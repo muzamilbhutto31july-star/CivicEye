@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+backend/civiceye-dev.db
+backend/.env
+
+# Node
+node_modules/
+frontend/.next/
+frontend/out/
+frontend/next-env.d.ts.bak
+npm-debug.log*
+
+# uploads / runtime artifacts
+storage/complaint_images/*
+!storage/complaint_images/.gitkeep
+storage/resolution_images/*
+!storage/resolution_images/.gitkeep
+
+# OS / editors
+.DS_Store
+Thumbs.db

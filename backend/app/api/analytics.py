@@ -25,7 +25,7 @@ def summary(user: Annotated[User, Depends(get_current_user)],
 
 
 @router.get("/hotspots")
-def hotspots(min_reports: int = 3,
+def hotspots(min_reports: int = 2,
              user: Annotated[User, Depends(get_current_user)] = None,
              db: Annotated[Session, Depends(get_db)] = None):
     return analytics.hotspots(db, min_reports=max(2, min_reports))

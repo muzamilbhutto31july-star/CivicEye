@@ -7,6 +7,9 @@ passlib[bcrypt]>=1.7.4
 pyjwt>=2.9
 python-multipart>=0.0.9
 email-validator>=2.2
+alembic>=1.13
+# production database driver (required for PostgreSQL + PostGIS profiles)
+psycopg[binary]>=3.2
 # --- optional AI stack (heavy; install when training real models) ---
 # scikit-learn>=1.5
 # sentence-transformers>=3.0

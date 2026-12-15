@@ -12,9 +12,12 @@ from app.models import Assignment, Complaint, Department, Location, User
 from app.schemas.complaints import (
     AssignIn,
     ComplaintCreateIn,
+    ComplaintEditIn,
     FeedbackIn,
     IncidentLinkIn,
+    NoteIn,
     StatusUpdateIn,
+    WithdrawIn,
 )
 from app.services import complaints as complaint_service
 from app.services import audit as audit_service
@@ -117,7 +120,7 @@ def public_map(db: Annotated[Session, Depends(get_db)]):
         select(Complaint.reference_number, Complaint.title, Complaint.status,
                Complaint.category_id, Location.latitude, Location.longitude)
         .join(Location, Location.complaint_id == Complaint.complaint_id)
-        .where(Complaint.status.notin_(("REJECTED",)))
+        .where(Complaint.status.notin_(("REJECTED", "WITHDRAWN")))
     ).all()
     from app.models import Category
     categories = {c.category_id: c.category_name for c in db.scalars(select(Category))}
@@ -205,6 +208,52 @@ def reopen(reference: str, user: Annotated[User, Depends(get_current_user)],
     except ValueError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc))
     return complaint_service.complaint_detail(db, complaint=complaint, viewer=user)
+
+
+@router.put("/{reference}")
+def edit_complaint(reference: str, payload: ComplaintEditIn,
+                  user: Annotated[User, Depends(get_current_user)],
+                  db: Annotated[Session, Depends(get_db)]):
+    complaint = _get_complaint_or_404(db, reference)
+    _ensure_access(db, complaint, user)
+    try:
+        complaint_service.edit_complaint(db, complaint=complaint, user=user, payload=payload)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc))
+    return complaint_service.complaint_detail(db, complaint=complaint, viewer=user)
+
+
+@router.post("/{reference}/withdraw")
+def withdraw(reference: str, payload: WithdrawIn | None = None,
+             user: Annotated[User, Depends(get_current_user)] = None,
+             db: Annotated[Session, Depends(get_db)] = None):
+    complaint = _get_complaint_or_404(db, reference)
+    _ensure_access(db, complaint, user)
+    try:
+        complaint_service.withdraw_complaint(db, complaint=complaint, user=user,
+                                             reason=payload.reason if payload else None)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc))
+    return complaint_service.complaint_detail(db, complaint=complaint, viewer=user)
+
+
+@router.get("/{reference}/notes")
+def list_notes(reference: str,
+              user: Annotated[User, Depends(require_roles("ORG_ADMIN", "STAFF", "SUPER_ADMIN"))],
+              db: Annotated[Session, Depends(get_db)]):
+    complaint = _get_complaint_or_404(db, reference)
+    _ensure_access(db, complaint, user)
+    return complaint_service.internal_notes(db, complaint=complaint)
+
+
+@router.post("/{reference}/notes", status_code=status.HTTP_201_CREATED)
+def add_note(reference: str, payload: NoteIn,
+             user: Annotated[User, Depends(require_roles("ORG_ADMIN", "STAFF", "SUPER_ADMIN"))],
+             db: Annotated[Session, Depends(get_db)]):
+    complaint = _get_complaint_or_404(db, reference)
+    _ensure_access(db, complaint, user)
+    complaint_service.add_internal_note(db, complaint=complaint, user=user, body=payload.body)
+    return {"detail": "Note added."}
 
 
 @router.post("/{reference}/images", status_code=status.HTTP_201_CREATED)

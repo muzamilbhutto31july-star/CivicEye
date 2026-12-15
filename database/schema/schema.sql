@@ -23,6 +23,9 @@ CREATE TABLE users (
     phone VARCHAR(30),
     city VARCHAR(100),
     is_active BOOLEAN DEFAULT TRUE,
+    email_verified BOOLEAN DEFAULT FALSE,
+    reset_token_hash TEXT,
+    reset_token_expires TIMESTAMP,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
@@ -113,7 +116,8 @@ CREATE TABLE complaints (
         CHECK (priority IN ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL')),
     status VARCHAR(30) DEFAULT 'SUBMITTED'
         CHECK (status IN ('SUBMITTED', 'UNDER_REVIEW', 'VERIFIED', 'ASSIGNED',
-                          'IN_PROGRESS', 'RESOLVED', 'CLOSED', 'REJECTED', 'REOPENED')),
+                          'IN_PROGRESS', 'RESOLVED', 'CLOSED', 'REJECTED', 'REOPENED',
+                          'WITHDRAWN')),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
@@ -183,7 +187,20 @@ CREATE TABLE status_history (
 );
 
 -- ============================================
--- 13. AI ANALYSIS  (advisory results only)
+-- 13. INTERNAL NOTES  (organization-only remarks, FR-28)
+-- ============================================
+CREATE TABLE internal_notes (
+    note_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    complaint_id UUID NOT NULL REFERENCES complaints(complaint_id) ON DELETE CASCADE,
+    created_by UUID NOT NULL REFERENCES users(user_id),
+    body TEXT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_internal_notes_complaint ON internal_notes(complaint_id);
+
+-- ============================================
+-- 14. AI ANALYSIS  (advisory results only)
 -- ============================================
 CREATE TABLE ai_analysis (
     analysis_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -197,7 +214,7 @@ CREATE TABLE ai_analysis (
 );
 
 -- ============================================
--- 14. FEEDBACK
+-- 15. FEEDBACK
 -- ============================================
 CREATE TABLE feedback (
     feedback_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -210,7 +227,7 @@ CREATE TABLE feedback (
 );
 
 -- ============================================
--- 15. NOTIFICATIONS
+-- 16. NOTIFICATIONS
 -- ============================================
 CREATE TABLE notifications (
     notification_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -223,7 +240,7 @@ CREATE TABLE notifications (
 );
 
 -- ============================================
--- 16. SUBSCRIPTIONS
+-- 17. SUBSCRIPTIONS
 -- ============================================
 CREATE TABLE subscriptions (
     subscription_id SERIAL PRIMARY KEY,
@@ -236,7 +253,7 @@ CREATE TABLE subscriptions (
 );
 
 -- ============================================
--- 17. ORGANIZATION SUBSCRIPTIONS
+-- 18. ORGANIZATION SUBSCRIPTIONS
 -- ============================================
 CREATE TABLE organization_subscriptions (
     org_subscription_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -249,7 +266,7 @@ CREATE TABLE organization_subscriptions (
 );
 
 -- ============================================
--- 18. AUDIT LOGS
+-- 19. AUDIT LOGS
 -- ============================================
 CREATE TABLE audit_logs (
     log_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

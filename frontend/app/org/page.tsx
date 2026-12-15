@@ -6,8 +6,14 @@ import { useEffect, useState } from "react";
 import StatCard from "@/components/StatCard";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useAuth } from "@/lib/auth";
-import { api, jsonBody } from "@/lib/api";
-import type { AnalyticsSummary, ComplaintSummary, DepartmentInfo } from "@/lib/types";
+import { API_BASE, api, getToken, jsonBody } from "@/lib/api";
+import type {
+  AnalyticsSummary,
+  ComplaintSummary,
+  DepartmentInfo,
+  StaffMember,
+  SubscriptionStatus,
+} from "@/lib/types";
 
 export default function OrganizationDashboard() {
   const { user } = useAuth();
@@ -15,6 +21,9 @@ export default function OrganizationDashboard() {
   const [complaints, setComplaints] = useState<ComplaintSummary[]>([]);
   const [departments, setDepartments] = useState<DepartmentInfo[]>([]);
   const [departmentName, setDepartmentName] = useState("");
+  const [subscription, setSubscription] = useState<SubscriptionStatus | null>(null);
+  const [staff, setStaff] = useState<StaffMember[]>([]);
+  const [staffForm, setStaffForm] = useState({ full_name: "", email: "", password: "" });
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -23,14 +32,23 @@ export default function OrganizationDashboard() {
 
   async function loadAll() {
     try {
-      const [s, c, d] = await Promise.all([
+      const requests: Promise<unknown>[] = [
         api<AnalyticsSummary>("/api/analytics/summary"),
         api<ComplaintSummary[]>("/api/complaints"),
         api<DepartmentInfo[]>("/api/organizations/mine/departments"),
-      ]);
+        api<SubscriptionStatus>("/api/organizations/mine/subscription"),
+      ];
+      if (isAdmin) {
+        requests.push(api<StaffMember[]>("/api/organizations/mine/staff"));
+      }
+      const [s, c, d, sub, maybeStaff] = (await Promise.all(requests)) as [
+        AnalyticsSummary, ComplaintSummary[], DepartmentInfo[], SubscriptionStatus, StaffMember[] | undefined,
+      ];
       setSummary(s);
       setComplaints(c);
       setDepartments(d);
+      setSubscription(sub);
+      if (maybeStaff) setStaff(maybeStaff);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load dashboard");
     }
@@ -56,6 +74,39 @@ export default function OrganizationDashboard() {
     }
   }
 
+  async function addStaffMember(event: React.FormEvent) {
+    event.preventDefault();
+    try {
+      await api("/api/organizations/mine/staff", {
+        method: "POST",
+        body: jsonBody(staffForm),
+      });
+      setStaffForm({ full_name: "", email: "", password: "" });
+      setNotice("Staff account created.");
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create staff account");
+    }
+  }
+
+  async function downloadCsv() {
+    try {
+      const response = await fetch(`${API_BASE}/api/analytics/export.csv`, {
+        headers: { Authorization: `Bearer ${getToken()}` },
+      });
+      if (!response.ok) throw new Error("Export failed");
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "civiceye-complaints.csv";
+      anchor.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Export failed");
+    }
+  }
+
   const intake = complaints.filter((c) => ["SUBMITTED", "UNDER_REVIEW", "VERIFIED"].includes(c.status));
   const active = complaints.filter((c) => ["ASSIGNED", "IN_PROGRESS", "REOPENED"].includes(c.status));
   const done = complaints.filter((c) => ["RESOLVED", "CLOSED", "REJECTED"].includes(c.status));
@@ -67,6 +118,9 @@ export default function OrganizationDashboard() {
         <p className="mt-1 text-sm text-slate-600">
           Verify incoming reports, assign work to departments and monitor resolution performance.
         </p>
+        <button type="button" className="btn-secondary mt-3" onClick={downloadCsv}>
+          Export complaints (CSV)
+        </button>
       </div>
 
       {notice ? <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p> : null}
@@ -166,6 +220,61 @@ export default function OrganizationDashboard() {
           )}
         </section>
       </div>
+
+      {subscription?.plan_name ? (
+        <section className="card">
+          <h2 className="text-base font-semibold text-slate-900">Subscription</h2>
+          <p className="mt-2 text-sm text-slate-700">
+            Plan: <strong>{subscription.plan_name}</strong>
+            {subscription.billing_period ? ` (${subscription.billing_period.toLowerCase()})` : ""} ·
+            status {String(subscription.subscription_status ?? "unknown").toLowerCase()} ·
+            organization users {subscription.current_users}
+            {subscription.max_users ? ` of ${subscription.max_users} allowed` : " (unlimited)"}
+          </p>
+        </section>
+      ) : null}
+
+      {isAdmin ? (
+        <section className="card">
+          <h2 className="text-base font-semibold text-slate-900">Staff management</h2>
+          <ul className="mt-3 space-y-2">
+            {staff.map((member) => (
+              <li key={member.user_id}
+                  className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2 text-sm">
+                <span className="min-w-0">
+                  <span className="block truncate text-slate-800">{member.full_name}</span>
+                  <span className="text-xs text-slate-400">
+                    {member.email} · {member.role === "ORG_ADMIN" ? "administrator" : "staff"}
+                  </span>
+                </span>
+                <span className={`pill ${member.is_active ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-700"}`}>
+                  {member.is_active ? "active" : "suspended"}
+                </span>
+              </li>
+            ))}
+            {staff.length === 0 ? <li className="text-sm text-slate-500">No staff accounts yet.</li> : null}
+          </ul>
+          <form className="mt-4 grid gap-3 sm:grid-cols-3" onSubmit={addStaffMember}>
+            <input className="input" required minLength={2} placeholder="Full name"
+                   value={staffForm.full_name}
+                   onChange={(e) => setStaffForm({ ...staffForm, full_name: e.target.value })} />
+            <input className="input" required type="email" placeholder="Email"
+                   value={staffForm.email}
+                   onChange={(e) => setStaffForm({ ...staffForm, email: e.target.value })} />
+            <div className="flex gap-2">
+              <input className="input" required minLength={8} type="password" placeholder="Password"
+                     value={staffForm.password}
+                     onChange={(e) => setStaffForm({ ...staffForm, password: e.target.value })} />
+              <button type="submit" className="btn-primary shrink-0 !px-3">Add</button>
+            </div>
+          </form>
+          {subscription?.max_users && subscription.current_users >= subscription.max_users ? (
+            <p className="mt-2 text-xs text-amber-700">
+              Plan limit reached ({subscription.max_users} users). Upgrade the subscription to add more staff.
+            </p>
+          ) : null}
+        </section>
+      ) : null}
 
       {summary?.top_categories?.length ? (
         <section className="card">

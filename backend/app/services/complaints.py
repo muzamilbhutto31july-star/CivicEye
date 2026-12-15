@@ -14,6 +14,7 @@ from app.models import (
     ComplaintImage,
     Feedback,
     Incident,
+    InternalNote,
     Location,
     Notification,
     StatusHistory,
@@ -130,7 +131,7 @@ def duplicate_candidates(db: Session, *, complaint: Complaint, limit: int = 5) -
         .join(Location, Location.complaint_id == Complaint.complaint_id, isouter=True)
         .join(Category, Category.category_id == Complaint.category_id)
         .where(Complaint.complaint_id != complaint.complaint_id)
-        .where(Complaint.status.notin_(("REJECTED", "CLOSED")))
+        .where(Complaint.status.notin_(("REJECTED", "CLOSED", "WITHDRAWN")))
         .order_by(Complaint.created_at.desc())
         .limit(200)
     ).all()
@@ -197,6 +198,10 @@ def complaint_detail(db: Session, *, complaint: Complaint, viewer: User | None =
         "is_own": bool(viewer and str(viewer.user_id) == str(complaint.user_id)),
         "ai": latest.analysis_result if latest and latest.analysis_result else None,
         "duplicates": duplicate_candidates(db, complaint=complaint),
+        "evidence": resolution_evidence(db, complaint=complaint),
+        "internal_notes": internal_notes(db, complaint=complaint)
+        if viewer and {"ORG_ADMIN", "STAFF", "SUPER_ADMIN"} & _roles_of(viewer)
+        else [],
         "history": [
             {
                 "old_status": h.old_status, "new_status": h.new_status,
@@ -219,6 +224,11 @@ def update_status(db: Session, *, complaint: Complaint, user: User, target: str,
     if target == "REOPENED" and str(complaint.user_id) != str(user.user_id) \
             and "ORG_ADMIN" not in _roles_of(user) and "SUPER_ADMIN" not in _roles_of(user):
         raise ValueError("Only the submitting citizen or organization staff may reopen a complaint.")
+
+    if target == "WITHDRAWN" and complaint.status in ("SUBMITTED", "UNDER_REVIEW") \
+            and str(complaint.user_id) != str(user.user_id) \
+            and "SUPER_ADMIN" not in _roles_of(user):
+        raise ValueError("Only the submitting citizen may withdraw a complaint before resolution.")
 
     old = complaint.status
     complaint.status = target
@@ -322,3 +332,65 @@ def attach_image(db: Session, *, complaint: Complaint, url: str, image_type: str
     db.add(image)
     db.commit()
     return image
+
+
+def edit_complaint(db: Session, *, complaint: Complaint, user: User, payload) -> Complaint:
+    """Citizen editing is allowed only while a complaint is SUBMITTED (FR-15)."""
+    if complaint.status not in ("SUBMITTED",):
+        raise ValueError("Only submitted complaints can be edited.")
+    if str(complaint.user_id) != str(user.user_id) and "SUPER_ADMIN" not in _roles_of(user):
+        raise ValueError("Only the submitting citizen can edit this complaint.")
+
+    if payload.title:
+        complaint.title = payload.title
+    if payload.description:
+        complaint.description = payload.description
+    if payload.category_name:
+        category = _resolve_category(db, None, payload.category_name)
+        complaint.category_id = category.category_id
+    complaint.updated_at = datetime.now(timezone.utc)
+    audit_service.record(db, user_id=user.user_id, action="COMPLAINT_EDITED",
+                         entity_type="complaint", entity_id=complaint.complaint_id,
+                         details={"title": complaint.title})
+    db.commit()
+    db.refresh(complaint)
+    return complaint
+
+
+def withdraw_complaint(db: Session, *, complaint: Complaint, user: User, reason: str | None) -> Complaint:
+    return update_status(db, complaint=complaint, user=user, target="WITHDRAWN",
+                         remarks=reason or "Complaint withdrawn before resolution.")
+
+
+def add_internal_note(db: Session, *, complaint: Complaint, user: User, body: str) -> None:
+    db.add(InternalNote(complaint_id=complaint.complaint_id, created_by=user.user_id, body=body))
+    audit_service.record(db, user_id=user.user_id, action="INTERNAL_NOTE_ADDED",
+                         entity_type="complaint", entity_id=complaint.complaint_id)
+    db.commit()
+
+
+def internal_notes(db: Session, *, complaint: Complaint) -> list[dict]:
+    rows = db.scalars(
+        select(InternalNote)
+        .where(InternalNote.complaint_id == complaint.complaint_id)
+        .order_by(InternalNote.created_at.asc())
+    ).all()
+    return [
+        {"note_id": str(n.note_id), "body": n.body,
+         "created_by": str(n.created_by),
+         "created_at": n.created_at.isoformat() if n.created_at else None}
+        for n in rows
+    ]
+
+
+def resolution_evidence(db: Session, *, complaint: Complaint) -> list[dict]:
+    rows = db.scalars(
+        select(ComplaintImage)
+        .where(ComplaintImage.complaint_id == complaint.complaint_id)
+        .order_by(ComplaintImage.uploaded_at.asc())
+    ).all()
+    return [
+        {"image_url": image.image_url, "image_type": image.image_type,
+         "uploaded_at": image.uploaded_at.isoformat() if image.uploaded_at else None}
+        for image in rows
+    ]

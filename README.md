@@ -39,21 +39,21 @@ final decisions.
 
 | Area | Implemented |
 |---|---|
-| Authentication | Registration, login, bcrypt password hashing, JWT sessions, role-based access for Citizen / Organization Admin / Department Staff / Super Admin |
-| Complaints | Submission with reference numbers (`CE-2026-00001`), categories, map location, image upload with MIME and size validation, status history, notifications |
-| Workflow | Submitted → Under Review → Verified → Assigned → In Progress → Resolved → Closed, plus Rejected and Reopened branches, with per-transition role rules |
-| Organizations | Registration with approval, departments, complaint assignment, intake queue |
+| Authentication | Registration, login, bcrypt password hashing, JWT sessions, role-based access for Citizen / Organization Admin / Department Staff / Super Admin, email verification and password recovery (dev-mode token delivery until SMTP is configured) |
+| Complaints | Submission with reference numbers (`CE-2026-00001`), categories, map location, image upload with MIME and size validation, citizen editing while Submitted, complaint withdrawal, status history, notifications |
+| Workflow | Submitted → Under Review → Verified → Assigned → In Progress → Resolved → Closed, plus Rejected, Reopened and Withdrawn branches, with per-transition role rules |
+| Organizations | Registration with approval, departments, complaint assignment, intake queue, staff management with subscription user limits |
 | Incidents | Multiple complaints about one real-world problem grouped under a single incident after human confirmation |
 | AI (advisory) | Keyword classification with confidence, duplicate detection combining text similarity + geographic distance + category + recency, rule-based severity, hotspot clustering |
-| Analytics | Role-aware statistics, category rankings, geographic hotspots, average citizen rating |
+| Analytics | Role-aware statistics, category rankings, geographic hotspots, average citizen rating, CSV export of complaints |
 | Administration | User management, organization approval/suspension, category management, audit logs |
-| Citizen closure loop | Feedback rating after resolution, reopen request when a problem persists |
-| Testing | Integration test suite covering the full complaint lifecycle across three roles |
-| Deployment | Dockerfiles + Compose stack with PostGIS, schema and seed applied automatically |
+| Citizen closure loop | Feedback rating after resolution, reopen request when a problem persists, resolution-evidence photographs |
+| Testing | Integration test suite covering lifecycle, verification, reset, notes, withdrawal, exports and plan limits |
+| Deployment | Dockerfiles + Compose stack with PostGIS, schema and seed applied automatically; Alembic baseline migration included |
 
-Not yet implemented: email verification and password recovery, sentence-transformer
-and image models behind the AI interfaces, Alembic migrations, Celery background
-jobs, PDF/CSV report export, subscription enforcement, SMS/email delivery.
+Not yet implemented: SMTP email delivery (tokens surface in notifications and
+dev-mode API responses until then), sentence-transformer and image models behind
+the AI interfaces, PDF export, Celery background jobs, SMS notifications.
 
 ---
 

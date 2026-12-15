@@ -4,6 +4,7 @@ __pycache__/
 .venv/
 .pytest_cache/
 backend/civiceye-dev.db
+backend/alembic-baseline.db
 backend/.env
 
 # Node

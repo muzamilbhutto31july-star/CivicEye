@@ -39,6 +39,20 @@ class IncidentLinkIn(BaseModel):
     incident_title: str | None = Field(default=None, min_length=3, max_length=200)
 
 
+class ComplaintEditIn(BaseModel):
+    title: str | None = Field(default=None, min_length=5, max_length=200)
+    description: str | None = Field(default=None, min_length=10, max_length=5000)
+    category_name: str | None = Field(default=None, max_length=100)
+
+
+class WithdrawIn(BaseModel):
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class NoteIn(BaseModel):
+    body: str = Field(min_length=2, max_length=2000)
+
+
 class LocationOut(BaseModel):
     latitude: float
     longitude: float

@@ -7,8 +7,8 @@ complaints (organization isolation).
 """
 
 ALLOWED_TRANSITIONS: dict[str, set[str]] = {
-    "SUBMITTED": {"UNDER_REVIEW", "REJECTED"},
-    "UNDER_REVIEW": {"VERIFIED", "REJECTED"},
+    "SUBMITTED": {"UNDER_REVIEW", "REJECTED", "WITHDRAWN"},
+    "UNDER_REVIEW": {"VERIFIED", "REJECTED", "WITHDRAWN"},
     "VERIFIED": {"ASSIGNED", "REJECTED"},
     "ASSIGNED": {"IN_PROGRESS", "ASSIGNED"},
     "IN_PROGRESS": {"RESOLVED"},
@@ -16,6 +16,7 @@ ALLOWED_TRANSITIONS: dict[str, set[str]] = {
     "REOPENED": {"ASSIGNED", "IN_PROGRESS"},
     "REJECTED": set(),
     "CLOSED": set(),
+    "WITHDRAWN": set(),
 }
 
 TRANSITION_ROLES: dict[str, set[str]] = {
@@ -27,6 +28,7 @@ TRANSITION_ROLES: dict[str, set[str]] = {
     "RESOLVED": {"STAFF", "ORG_ADMIN", "SUPER_ADMIN"},
     "CLOSED": {"ORG_ADMIN", "SUPER_ADMIN"},
     "REOPENED": {"CITIZEN", "ORG_ADMIN", "SUPER_ADMIN"},
+    "WITHDRAWN": {"CITIZEN", "ORG_ADMIN", "SUPER_ADMIN"},
 }
 
 CITIZEN_EDITABLE_STATUSES = {"SUBMITTED"}

@@ -71,7 +71,8 @@ export default function LoginPage() {
         </button>
 
         <p className="text-center text-sm text-slate-500">
-          New here? <Link className="font-medium text-civic-700" href="/register">Create an account</Link>
+          Forgot your password? <Link className="font-medium text-civic-700" href="/reset">Reset it</Link>
+          {" · "}Unverified account? <Link className="font-medium text-civic-700" href="/verify">Verify email</Link>
         </p>
       </form>
 

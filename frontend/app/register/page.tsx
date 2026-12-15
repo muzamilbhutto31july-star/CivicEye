@@ -35,6 +35,7 @@ export default function RegisterPage() {
     try {
       if (mode === "citizen") {
         await register({ ...citizen, account_type: "CITIZEN" });
+        window.localStorage.setItem("civiceye.pending-email", citizen.email);
         await login(citizen.email, citizen.password);
         router.push("/dashboard");
       } else {

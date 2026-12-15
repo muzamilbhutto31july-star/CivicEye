@@ -1,6 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
+from fastapi.responses import PlainTextResponse
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
@@ -29,3 +30,15 @@ def hotspots(min_reports: int = 2,
              user: Annotated[User, Depends(get_current_user)] = None,
              db: Annotated[Session, Depends(get_db)] = None):
     return analytics.hotspots(db, min_reports=max(2, min_reports))
+
+
+@router.get("/export.csv")
+def export_csv(user: Annotated[User, Depends(get_current_user)],
+               db: Annotated[Session, Depends(get_db)]):
+    csv_text = analytics.export_csv(db, user=user, scope=_scope_for(user))
+    filename = f"civiceye-{_scope_for(user)}-complaints.csv"
+    return PlainTextResponse(
+        csv_text,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )

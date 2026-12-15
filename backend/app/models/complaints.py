@@ -50,7 +50,7 @@ class Complaint(Base):
         ),
         CheckConstraint(
             "status IN ('SUBMITTED', 'UNDER_REVIEW', 'VERIFIED', 'ASSIGNED', 'IN_PROGRESS', "
-            "'RESOLVED', 'CLOSED', 'REJECTED', 'REOPENED')",
+            "'RESOLVED', 'CLOSED', 'REJECTED', 'REOPENED', 'WITHDRAWN')",
             name="ck_complaint_status",
         ),
     )

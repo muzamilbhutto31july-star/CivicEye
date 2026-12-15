@@ -60,10 +60,38 @@ def hotspots(db: Session, *, min_reports: int = 3) -> list[dict]:
     rows = db.execute(
         select(Complaint.complaint_id, Complaint.category_id, Location.latitude, Location.longitude)
         .join(Location, Location.complaint_id == Complaint.complaint_id)
-        .where(Complaint.status.notin_(("REJECTED",)))
+        .where(Complaint.status.notin_(("REJECTED", "WITHDRAWN")))
     ).all()
     points = [
         {"complaint_id": str(cid), "category_id": cat, "lat": lat, "lon": lon}
         for cid, cat, lat, lon in rows
     ]
     return ai_service.find_hotspots(points, min_reports=min_reports)
+
+
+def export_csv(db: Session, *, user, scope: str) -> str:
+    """Role-aware CSV export for organization/citizen reporting (SRS FR-54)."""
+    conditions = []
+    if scope == "citizen":
+        conditions.append(Complaint.user_id == user.user_id)
+    else:
+        from app.services.complaints import _org_ids_of
+        org_ids = list(_org_ids_of(user))
+        if "SUPER_ADMIN" not in {ur.role.role_name for ur in user.roles}:
+            conditions.append(Complaint.organization_id.in_(org_ids) if org_ids
+                              else Complaint.complaint_id.is_(None))
+
+    rows = db.execute(
+        select(Complaint.reference_number, Complaint.title, Category.category_name,
+               Complaint.status, Complaint.priority, Complaint.created_at)
+        .join(Category, Complaint.category_id == Category.category_id)
+        .where(*conditions)
+        .order_by(Complaint.created_at.desc())
+    ).all()
+
+    lines = ["reference_number,title,category,status,priority,created_at"]
+    for ref, title, category, status_value, priority, created_at in rows:
+        safe_title = (title or "").replace('"', "'")
+        lines.append(f'"{ref}","{safe_title}","{category}","{status_value}","{priority}",'
+                     f'"{created_at.isoformat() if created_at else ""}"')
+    return "\n".join(lines) + "\n"

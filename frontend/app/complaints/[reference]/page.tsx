@@ -32,6 +32,10 @@ export default function ComplaintDetailPage() {
   const [rejectionReason, setRejectionReason] = useState("");
   const [rating, setRating] = useState(5);
   const [comments, setComments] = useState("");
+  const [noteBody, setNoteBody] = useState("");
+  const [editTitle, setEditTitle] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [withdrawReason, setWithdrawReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -96,6 +100,69 @@ export default function ComplaintDetailPage() {
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Grouping failed");
+    }
+  }
+
+  async function uploadEvidence(file: File, imageType: "BEFORE" | "AFTER") {
+    try {
+      const form = new FormData();
+      form.append("image", file);
+      form.append("image_type", imageType);
+      const token = (await import("@/lib/api")).getToken();
+      const response = await fetch(
+        `${(await import("@/lib/api")).API_BASE}/api/complaints/${reference}/images`,
+        { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: form },
+      );
+      if (!response.ok) throw new Error(((await response.json())?.detail) ?? "Upload failed");
+      setNotice(imageType === "AFTER" ? "Resolution evidence uploaded." : "Photograph attached.");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Upload failed");
+    }
+  }
+
+  async function saveEdits() {
+    try {
+      await api(`/api/complaints/${reference}`, {
+        method: "PUT",
+        body: jsonBody({
+          title: editTitle || undefined,
+          description: editDescription || undefined,
+        }),
+      });
+      setNotice("Complaint updated.");
+      setEditTitle("");
+      setEditDescription("");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Edit failed");
+    }
+  }
+
+  async function withdraw() {
+    try {
+      await api(`/api/complaints/${reference}/withdraw`, {
+        method: "POST",
+        body: jsonBody({ reason: withdrawReason || null }),
+      });
+      setNotice("Complaint withdrawn.");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Withdrawal failed");
+    }
+  }
+
+  async function addNote() {
+    try {
+      await api(`/api/complaints/${reference}/notes`, {
+        method: "POST",
+        body: jsonBody({ body: noteBody }),
+      });
+      setNoteBody("");
+      setNotice("Internal note added.");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not add note");
     }
   }
 
@@ -231,6 +298,82 @@ export default function ComplaintDetailPage() {
             </div>
           ) : null}
 
+          {complaint.is_own && complaint.status === "SUBMITTED" ? (
+            <div className="space-y-4 rounded-xl bg-slate-50 p-4">
+              <h2 className="text-sm font-semibold text-slate-800">Edit or withdraw this report</h2>
+              <p className="text-xs text-slate-500">
+                Reports can only be edited while they are still in Submitted status.
+              </p>
+              <div className="grid gap-3">
+                <div>
+                  <label className="label" htmlFor="edit-title">New title</label>
+                  <input id="edit-title" className="input" value={editTitle}
+                         placeholder={complaint.title}
+                         onChange={(e) => setEditTitle(e.target.value)} />
+                </div>
+                <div>
+                  <label className="label" htmlFor="edit-desc">New description</label>
+                  <textarea id="edit-desc" className="input min-h-24" value={editDescription}
+                            placeholder={complaint.description}
+                            onChange={(e) => setEditDescription(e.target.value)} />
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className="btn-primary" disabled={!editTitle && !editDescription}
+                          onClick={saveEdits}>
+                    Save changes
+                  </button>
+                  <button type="button" className="btn-secondary" disabled={!withdrawReason}
+                          onClick={withdraw}>
+                    Withdraw report
+                  </button>
+                </div>
+                <div>
+                  <label className="label" htmlFor="withdraw-reason">Withdrawal reason (optional)</label>
+                  <input id="withdraw-reason" className="input" value={withdrawReason}
+                         placeholder="Reported by mistake"
+                         onChange={(e) => setWithdrawReason(e.target.value)} />
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          {complaint.is_own || roles.some((role) => ["ORG_ADMIN", "STAFF", "SUPER_ADMIN"].includes(role)) ? (
+            <div className="space-y-3 rounded-xl bg-slate-50 p-4">
+              <h2 className="text-sm font-semibold text-slate-800">
+                {roles.some((role) => ["ORG_ADMIN", "STAFF", "SUPER_ADMIN"].includes(role))
+                  ? "Photographs and resolution evidence"
+                  : "Attach a photograph"}
+              </h2>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="label" htmlFor="upload-before">Problem photograph (before)</label>
+                  <input id="upload-before" className="input" type="file" accept="image/jpeg,image/png,image/webp"
+                         onChange={(e) => { const file = e.target.files?.[0]; if (file) void uploadEvidence(file, "BEFORE"); }} />
+                </div>
+                {roles.some((role) => ["ORG_ADMIN", "STAFF", "SUPER_ADMIN"].includes(role)) ? (
+                  <div>
+                    <label className="label" htmlFor="upload-after">Resolution evidence (after)</label>
+                    <input id="upload-after" className="input" type="file" accept="image/jpeg,image/png,image/webp"
+                           onChange={(e) => { const file = e.target.files?.[0]; if (file) void uploadEvidence(file, "AFTER"); }} />
+                  </div>
+                ) : null}
+              </div>
+              {complaint.evidence.length > 0 ? (
+                <ul className="space-y-1 text-xs text-slate-600">
+                  {complaint.evidence.map((item, index) => (
+                    <li key={index}>
+                      {item.image_type ?? "OTHER"} ·{" "}
+                      <a className="text-civic-700" href={item.image_url} target="_blank" rel="noreferrer">
+                        view image
+                      </a>
+                      {item.uploaded_at ? ` · ${new Date(item.uploaded_at).toLocaleString()}` : ""}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
+
           {canFeedback || canReopen ? (
             <div className="space-y-4 rounded-xl bg-slate-50 p-4">
               <h2 className="text-sm font-semibold text-slate-800">Resolution check</h2>
@@ -266,6 +409,33 @@ export default function ComplaintDetailPage() {
         <div className="space-y-6">
           <AiPanel ai={complaint.ai} />
           <DuplicatePanel candidates={complaint.duplicates} onLink={isStaff ? linkIncident : undefined} />
+          {roles.some((role) => ["ORG_ADMIN", "STAFF", "SUPER_ADMIN"].includes(role)) ? (
+            <section className="card">
+              <h2 className="text-base font-semibold text-slate-900">Internal notes</h2>
+              <p className="mt-1 text-xs text-slate-500">Not visible to citizens.</p>
+              <ul className="mt-3 space-y-2">
+                {complaint.internal_notes.map((note) => (
+                  <li key={note.note_id} className="rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
+                    {note.body}
+                    <span className="mt-1 block text-xs text-slate-400">
+                      {note.created_at ? new Date(note.created_at).toLocaleString() : ""}
+                    </span>
+                  </li>
+                ))}
+                {complaint.internal_notes.length === 0 ? (
+                  <li className="text-sm text-slate-500">No notes yet.</li>
+                ) : null}
+              </ul>
+              <textarea className="input mt-3 min-h-20" value={noteBody}
+                        placeholder="Add an internal remark for your organization"
+                        onChange={(e) => setNoteBody(e.target.value)} />
+              <button type="button" className="btn-secondary mt-2 !py-2" disabled={noteBody.length < 2}
+                      onClick={addNote}>
+                Add note
+              </button>
+            </section>
+          ) : null}
+
           <section className="card">
             <h2 className="text-base font-semibold text-slate-900">Progress history</h2>
             <div className="mt-4">

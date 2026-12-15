@@ -31,6 +31,7 @@ class UserOut(BaseModel):
     email: EmailStr
     phone: str | None
     city: str | None
+    email_verified: bool = False
     roles: list[RoleOut] = []
 
     model_config = {"from_attributes": True}

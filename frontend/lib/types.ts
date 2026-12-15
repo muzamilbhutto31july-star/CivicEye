@@ -9,6 +9,7 @@ export interface CurrentUser {
   email: string;
   phone: string | null;
   city: string | null;
+  email_verified?: boolean;
   roles: RoleInfo[];
 }
 
@@ -68,6 +69,8 @@ export interface ComplaintDetail {
     duplicates: DuplicateCandidate[];
   } | null;
   duplicates: DuplicateCandidate[];
+  evidence: { image_url: string; image_type: string | null; uploaded_at: string | null }[];
+  internal_notes: { note_id: string; body: string; created_by: string; created_at: string | null }[];
   history: { old_status: string | null; new_status: string; remarks: string | null; changed_at: string | null }[];
 }
 
@@ -107,6 +110,22 @@ export interface OrganizationInfo {
   city: string | null;
   status: string;
   created_at: string;
+}
+
+export interface SubscriptionStatus {
+  plan_name: string | null;
+  billing_period?: string | null;
+  subscription_status: string | null;
+  max_users: number | null;
+  current_users: number;
+}
+
+export interface StaffMember {
+  user_id: string;
+  full_name: string;
+  email: string;
+  role: string;
+  is_active: boolean;
 }
 
 export interface NotificationItem {

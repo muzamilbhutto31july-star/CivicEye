@@ -12,6 +12,10 @@ Authentication uses JWT bearer tokens (`Authorization: Bearer <token>`) issued b
 | POST | `/api/auth/register` | full_name, email, password, phone?, city? | Creates a CITIZEN account |
 | POST | `/api/auth/login` | email, password | Returns token + user profile |
 | GET | `/api/auth/me` | – | Current user profile |
+| POST | `/api/auth/verify/request` | email | Sends verification instructions (dev token echo) |
+| POST | `/api/auth/verify` | token | Marks the account email-verified |
+| POST | `/api/auth/password/forgot` | email | Sends reset instructions (dev token echo) |
+| POST | `/api/auth/password/reset` | token, new_password | Sets a new password |
 
 ## Complaints
 
@@ -29,10 +33,13 @@ Authentication uses JWT bearer tokens (`Authorization: Bearer <token>`) issued b
 | POST | `/api/complaints/{reference}/feedback` | submitting citizen | Rating 1-5 after resolution |
 | POST | `/api/complaints/{reference}/reopen` | submitting citizen | Dispute resolution |
 | POST | `/api/complaints/{reference}/images` | owner, org staff | Multipart image upload (type/size validated) |
+| PUT | `/api/complaints/{reference}` | owner | Edit title/description/category while SUBMITTED |
+| POST | `/api/complaints/{reference}/withdraw` | owner | Withdraw before resolution (terminal WITHDRAWN) |
+| GET/POST | `/api/complaints/{reference}/notes` | org staff | Internal notes, hidden from citizens |
 
 Status workflow: SUBMITTED → UNDER_REVIEW → VERIFIED → ASSIGNED → IN_PROGRESS → RESOLVED → CLOSED,
-with REJECTED and REOPENED branches. Allowed transitions and the roles that may perform them are
-defined in `backend/app/services/workflow.py`.
+with REJECTED, REOPENED and WITHDRAWN branches. Allowed transitions and the roles that may perform
+them are defined in `backend/app/services/workflow.py`.
 
 ## Organizations
 
@@ -43,6 +50,9 @@ defined in `backend/app/services/workflow.py`.
 | PATCH | `/api/organizations/{id}/status` | super admin | Approve/suspend |
 | GET | `/api/organizations/mine/departments` | org staff | List own departments |
 | POST | `/api/organizations/mine/departments` | org admin | Create department |
+| GET | `/api/organizations/mine/subscription` | org staff | Current plan, status and user counts |
+| GET | `/api/organizations/mine/staff` | org admin | List organization users |
+| POST | `/api/organizations/mine/staff` | org admin | Create staff account (respects plan user limits) |
 
 ## Analytics, notifications, admin, meta
 
@@ -50,6 +60,7 @@ defined in `backend/app/services/workflow.py`.
 |---|---|---|---|
 | GET | `/api/analytics/summary` | any role | Role-aware statistics |
 | GET | `/api/analytics/hotspots` | any role | Geographic hotspot clusters |
+| GET | `/api/analytics/export.csv` | any role | Role-aware CSV download of complaints |
 | GET | `/api/notifications` | any role | Own notifications |
 | PATCH | `/api/notifications/{id}/read` | owner | Mark read |
 | GET | `/api/admin/users` | super admin | Manage users |

@@ -359,14 +359,25 @@ export default function ComplaintDetailPage() {
                 ) : null}
               </div>
               {complaint.evidence.length > 0 ? (
-                <ul className="space-y-1 text-xs text-slate-600">
+                <ul className="mt-3 grid gap-3 sm:grid-cols-2">
                   {complaint.evidence.map((item, index) => (
-                    <li key={index}>
-                      {item.image_type ?? "OTHER"} ·{" "}
-                      <a className="text-civic-700" href={item.image_url} target="_blank" rel="noreferrer">
-                        view image
-                      </a>
-                      {item.uploaded_at ? ` · ${new Date(item.uploaded_at).toLocaleString()}` : ""}
+                    <li key={index} className="rounded-lg overflow-hidden border border-slate-200">
+                      <img
+                        src={`${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"}${item.image_url}`}
+                        alt={`${item.image_type ?? "photo"} evidence`}
+                        className="w-full h-40 object-cover bg-slate-100"
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).style.display = "none";
+                        }}
+                      />
+                      <div className="px-3 py-2 bg-slate-50 text-xs text-slate-500 flex items-center justify-between">
+                        <span>{item.image_type ?? "OTHER"}</span>
+                        <a className="text-civic-700 font-medium"
+                           href={`${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"}${item.image_url}`}
+                           target="_blank" rel="noreferrer">
+                          View full size
+                        </a>
+                      </div>
                     </li>
                   ))}
                 </ul>

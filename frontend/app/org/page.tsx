@@ -97,14 +97,24 @@ export default function OrganizationDashboard() {
       if (!response.ok) throw new Error("Export failed");
       const blob = await response.blob();
       const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = "civiceye-complaints.csv";
-      anchor.click();
+      const a = document.createElement("a"); a.href = url;
+      a.download = "civiceye-complaints.csv"; a.click();
       URL.revokeObjectURL(url);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Export failed");
-    }
+    } catch (err) { setError(err instanceof Error ? err.message : "Export failed"); }
+  }
+
+  async function downloadPdf() {
+    try {
+      const response = await fetch(`${API_BASE}/api/analytics/export.pdf`, {
+        headers: { Authorization: `Bearer ${getToken()}` },
+      });
+      if (!response.ok) throw new Error("PDF export failed");
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = url;
+      a.download = "civiceye-complaints.pdf"; a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) { setError(err instanceof Error ? err.message : "PDF export failed"); }
   }
 
   const intake = complaints.filter((c) => ["SUBMITTED", "UNDER_REVIEW", "VERIFIED"].includes(c.status));
@@ -118,9 +128,14 @@ export default function OrganizationDashboard() {
         <p className="mt-1 text-sm text-slate-600">
           Verify incoming reports, assign work to departments and monitor resolution performance.
         </p>
-        <button type="button" className="btn-secondary mt-3" onClick={downloadCsv}>
-          Export complaints (CSV)
-        </button>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" className="btn-secondary" onClick={downloadCsv}>
+            Export CSV
+          </button>
+          <button type="button" className="btn-secondary" onClick={downloadPdf}>
+            Export PDF
+          </button>
+        </div>
       </div>
 
       {notice ? <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p> : null}

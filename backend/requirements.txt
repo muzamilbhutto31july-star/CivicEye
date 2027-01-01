@@ -7,10 +7,12 @@ passlib[bcrypt]>=1.7.4
 pyjwt>=2.9
 python-multipart>=0.0.9
 email-validator>=2.2
+reportlab>=5.2
 alembic>=1.13
-# production database driver (required for PostgreSQL + PostGIS profiles)
+locust>=2.31
+# production database driver
 psycopg[binary]>=3.2
-# --- optional AI stack (heavy; install when training real models) ---
-# scikit-learn>=1.5
+# AI stack — install to enable sentence-transformer duplicate detection
 # sentence-transformers>=3.0
+# scikit-learn>=1.5
 # opencv-python-headless>=4.10

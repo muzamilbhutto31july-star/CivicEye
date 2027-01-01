@@ -93,6 +93,7 @@ export function primaryRole(user: CurrentUser | null): string {
 
 export function homePathFor(role: string): string {
   if (role === "SUPER_ADMIN") return "/admin";
-  if (role === "ORG_ADMIN" || role === "STAFF") return "/org";
+  if (role === "ORG_ADMIN") return "/org";
+  if (role === "STAFF") return "/staff";
   return "/dashboard";
 }

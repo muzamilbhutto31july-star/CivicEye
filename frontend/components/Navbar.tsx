@@ -17,6 +17,11 @@ const ORG_LINKS = [
   { href: "/map", label: "Public Map" },
 ];
 
+const STAFF_LINKS = [
+  { href: "/staff", label: "Staff Dashboard" },
+  { href: "/map", label: "Public Map" },
+];
+
 const ADMIN_LINKS = [
   { href: "/admin", label: "Platform Admin" },
   { href: "/map", label: "Public Map" },
@@ -27,7 +32,7 @@ export default function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
   const role = primaryRole(user);
-  const links = role === "SUPER_ADMIN" ? ADMIN_LINKS : role === "CITIZEN" ? CITIZEN_LINKS : ORG_LINKS;
+  const links = role === "SUPER_ADMIN" ? ADMIN_LINKS : role === "CITIZEN" ? CITIZEN_LINKS : role === "STAFF" ? STAFF_LINKS : ORG_LINKS;
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">

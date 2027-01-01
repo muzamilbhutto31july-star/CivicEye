@@ -51,3 +51,38 @@ Set `NEXT_PUBLIC_API_URL` if the backend is not on `http://localhost:8000`.
 | Organization admin | orgadmin@civiceyedemo.com | Org@123 |
 | Department staff | staff@civiceyedemo.com | Staff@123 |
 | Super admin | admin@civiceyedemo.com | Admin@123 |
+
+## Performance testing
+
+Run a 60-second headless load test simulating 100 concurrent users (SRS NFR-04):
+
+```bash
+pip install --user --break-system-packages locust
+cd backend
+~/.local/bin/locust -f tests/locustfile.py --host http://localhost:8000 \
+    --headless -u 100 -r 10 --run-time 60s \
+    --html tests/perf_report.html --csv tests/perf_report
+```
+
+Or open the interactive UI at http://localhost:8089:
+
+```bash
+~/.local/bin/locust -f tests/locustfile.py --host http://localhost:8000
+```
+
+SRS targets validated: NFR-01 (pages < 3s), NFR-02 (API < 2s), NFR-04 (100 users).
+
+## Enable real email delivery (FR-43 to FR-47)
+
+Copy `backend/.env.example` to `backend/.env` and fill in the SMTP block.
+Gmail app passwords and Mailtrap sandbox credentials are both supported.
+Leave `SMTP_HOST` empty to stay in dev-mode (tokens printed to console + in-app notifications).
+
+## Enable sentence-transformer AI (FR-17 to FR-19)
+
+```bash
+pip install --user --break-system-packages sentence-transformers
+```
+
+The `all-MiniLM-L6-v2` model (22 MB) downloads automatically on first use.
+Duplicate detection and classification switch to semantic mode silently.

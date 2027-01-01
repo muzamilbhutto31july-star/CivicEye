@@ -240,6 +240,14 @@ def update_status(db: Session, *, complaint: Complaint, user: User, target: str,
         message=f"Complaint {complaint.reference_number} is now {target.replace('_', ' ').title()}.",
         notification_type="STATUS",
     ))
+
+    # Send email notification to the citizen who submitted this complaint
+    citizen = db.get(User, complaint.user_id)
+    if citizen and citizen.email:
+        from app.services.mailer import send_status_notification
+        send_status_notification(db, user=citizen, reference=complaint.reference_number,
+                                 old_status=old, new_status=target)
+
     audit_service.record(db, user_id=user.user_id, action="COMPLAINT_STATUS_CHANGED",
                          entity_type="complaint", entity_id=complaint.complaint_id,
                          details={"from": old, "to": target, "remarks": remarks})
@@ -275,9 +283,16 @@ def assign_complaint(db: Session, *, complaint: Complaint, user: User, payload) 
                          old_status=None, new_status="ASSIGNED",
                          remarks="Assigned to department."))
     if payload.assigned_to:
+        assigned_staff = db.get(User, payload.assigned_to)
+        department_name = db.get(Department, payload.department_id).name if db.get(Department, payload.department_id) else "your department"
         db.add(Notification(user_id=payload.assigned_to, complaint_id=complaint.complaint_id,
                              message=f"You were assigned complaint {complaint.reference_number}.",
                              notification_type="ASSIGNMENT"))
+        if assigned_staff:
+            from app.services.mailer import send_assignment_notification
+            send_assignment_notification(db, user=assigned_staff,
+                                         reference=complaint.reference_number,
+                                         department=department_name)
     db.add(Notification(user_id=complaint.user_id, complaint_id=complaint.complaint_id,
                         message=f"Complaint {complaint.reference_number} was assigned for action.",
                         notification_type="STATUS"))
